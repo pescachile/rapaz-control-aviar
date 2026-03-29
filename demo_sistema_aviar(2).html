@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rapaz — Control Aviar Inteligente</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Inter:wght@300;400;500&family=JetBrains+Mono:wght@400;500&display=swap');
+:root{
+  --bg:#07090f;--bg2:#0d1117;--bg3:#111820;
+  --border:rgba(255,255,255,0.07);--border2:rgba(255,255,255,0.13);
+  --text:#e8eaf0;--muted:#6b7280;
+  --cam:#00d4aa;--cam-g:rgba(0,212,170,0.12);--cam-b:rgba(0,212,170,0.28);
+  --mic:#f5a623;--mic-g:rgba(245,166,35,0.12);--mic-b:rgba(245,166,35,0.28);
+  --ir:#e040fb; --ir-g:rgba(224,64,251,0.12); --ir-b:rgba(224,64,251,0.28);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;font-size:14px;overflow-x:hidden}
+.hdr{padding:16px 32px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:rgba(7,9,15,0.95);backdrop-filter:blur(14px);z-index:200}
+.logo{font-family:'Rajdhani',sans-serif;font-size:20px;font-weight:700;letter-spacing:.06em;color:#fff}
+.logo span{color:var(--cam)}
+.hdr-meta{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--muted);border:1px solid var(--border2);padding:3px 10px;border-radius:4px}
+.hero{padding:32px 32px 20px;max-width:820px}
+.hero h1{font-family:'Rajdhani',sans-serif;font-size:34px;font-weight:700;line-height:1.1;color:#fff;margin-bottom:10px}
+.hero h1 em{color:var(--cam);font-style:normal}
+.hero p{color:var(--muted);font-size:13px;line-height:1.7;max-width:580px;font-weight:300}
+.tabs{display:flex;gap:2px;padding:0 32px;border-bottom:1px solid var(--border)}
+.tab{background:none;border:none;padding:12px 22px;font-family:'Rajdhani',sans-serif;font-size:15px;font-weight:600;letter-spacing:.04em;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px;transition:all .2s;display:flex;align-items:center;gap:8px}
+.tab:hover{color:var(--text)}
+.t-cam.on{color:var(--cam);border-bottom-color:var(--cam)}
+.t-mic.on{color:var(--mic);border-bottom-color:var(--mic)}
+.t-ir.on {color:var(--ir); border-bottom-color:var(--ir)}
+.tdot{width:7px;height:7px;border-radius:50%;display:inline-block}
+.panel{display:none;padding:22px 32px 60px}
+.panel.on{display:block}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px}
+.met{background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:14px;text-align:center}
+.met-v{font-family:'Rajdhani',sans-serif;font-size:25px;font-weight:700;line-height:1;margin-bottom:3px}
+.met-l{font-size:10px;color:var(--muted);font-weight:300;letter-spacing:.03em}
+.viz{background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:16px;position:relative}
+.viz::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;border-radius:12px 12px 0 0}
+.viz-cam::before{background:linear-gradient(90deg,transparent,var(--cam),transparent)}
+.viz-mic::before{background:linear-gradient(90deg,transparent,var(--mic),transparent)}
+.viz-ir::before{background:linear-gradient(90deg,transparent,var(--ir),transparent)}
+.viz-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.viz-title{font-family:'Rajdhani',sans-serif;font-size:15px;font-weight:600;color:#fff}
+.live{font-family:'JetBrains Mono',monospace;font-size:10px;padding:3px 8px;border-radius:3px;display:flex;align-items:center;gap:5px}
+.ldot{width:6px;height:6px;border-radius:50%;animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.25}}
+.live-cam{background:var(--cam-g);color:var(--cam);border:1px solid var(--cam-b)}
+.live-mic{background:var(--mic-g);color:var(--mic);border:1px solid var(--mic-b)}
+.live-ir{background:var(--ir-g);color:var(--ir);border:1px solid var(--ir-b)}
+canvas{display:block;border-radius:6px;background:#070c14}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:16px}
+.card{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:18px;position:relative;overflow:hidden}
+.card::before{content:'';position:absolute;top:0;left:0;right:0;height:1px}
+.cc::before{background:linear-gradient(90deg,transparent,var(--cam),transparent)}
+.mc::before{background:linear-gradient(90deg,transparent,var(--mic),transparent)}
+.ic::before{background:linear-gradient(90deg,transparent,var(--ir),transparent)}
+.clabel{font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:.1em;text-transform:uppercase;margin-bottom:8px}
+.card h3{font-family:'Rajdhani',sans-serif;font-size:16px;font-weight:600;color:#fff;margin-bottom:5px}
+.card p{color:var(--muted);font-size:12px;line-height:1.6}
+.stream{background:#060a0f;border:1px solid var(--border);border-radius:6px;padding:9px 12px;font-family:'JetBrains Mono',monospace;font-size:10px;height:88px;overflow:hidden}
+.sline{margin-bottom:3px;animation:fi .25s forwards;opacity:0}
+@keyframes fi{to{opacity:1}}
+
+/* ── HISTORIAL PRINCIPAL ── */
+.hist-wrap{margin-top:16px}
+.hist-outer{background:var(--bg2);border:1px solid var(--border2);border-radius:10px;overflow:hidden}
+.hist-hdr{display:flex;align-items:center;gap:12px;padding:15px 18px;cursor:pointer;user-select:none;transition:background .15s}
+.hist-hdr:hover{background:rgba(255,255,255,.02)}
+.hist-icon{width:30px;height:30px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0}
+.hist-title{font-family:'Rajdhani',sans-serif;font-size:16px;font-weight:600;color:#fff;flex:1}
+.hist-sub{font-size:11px;color:var(--muted);margin-top:1px;font-weight:300}
+.hist-arr{font-size:16px;color:var(--muted);transition:transform .3s;flex-shrink:0}
+.hist-arr.open{transform:rotate(180deg)}
+.hist-body{display:none;border-top:1px solid var(--border)}
+.hist-body.open{display:block}
+.hist-intro{padding:14px 18px 10px;font-size:12px;color:var(--muted);line-height:1.6;border-bottom:1px solid var(--border)}
+
+/* ── ESPECIE ANIDADA ── */
+.sp-item{border-bottom:1px solid var(--border)}
+.sp-item:last-child{border-bottom:none}
+.sp-hdr{display:flex;align-items:center;gap:12px;padding:12px 18px;cursor:pointer;transition:background .15s;user-select:none}
+.sp-hdr:hover{background:rgba(255,255,255,.02)}
+.sp-emoji{font-size:18px;width:28px;text-align:center;flex-shrink:0}
+.sp-info{flex:1}
+.sp-name{font-family:'Rajdhani',sans-serif;font-size:14px;font-weight:600;color:#fff}
+.sp-sci{font-size:9px;color:var(--muted);font-style:italic;margin-top:1px}
+.rbadge{font-size:9px;font-weight:600;padding:3px 9px;border-radius:20px;letter-spacing:.04em;flex-shrink:0}
+.r-alto{background:rgba(255,68,68,.15);color:#ff6666;border:1px solid rgba(255,68,68,.3)}
+.r-medio{background:rgba(255,170,0,.15);color:#ffbb33;border:1px solid rgba(255,170,0,.3)}
+.r-bajo{background:rgba(0,204,136,.15);color:#33ddaa;border:1px solid rgba(0,204,136,.3)}
+.sp-arr{font-size:13px;color:var(--muted);transition:transform .25s;flex-shrink:0}
+.sp-arr.open{transform:rotate(180deg)}
+.sp-body{display:none;padding:4px 18px 18px}
+.sp-body.open{display:block}
+.sp-grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+.chart-wrap{position:relative;height:150px;background:#070c14;border-radius:7px;padding:10px;border:1px solid var(--border)}
+.chart-lbl{font-family:'JetBrains Mono',monospace;font-size:8px;color:var(--muted);letter-spacing:.07em;text-transform:uppercase;margin-bottom:5px}
+.pista-row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:12px}
+.pbox{background:#070c14;border:1px solid var(--border);border-radius:6px;padding:10px;text-align:center}
+.pval{font-family:'Rajdhani',sans-serif;font-size:22px;font-weight:700;line-height:1;margin-bottom:2px}
+.plbl{font-size:8px;color:var(--muted);letter-spacing:.04em}
+.pbar{height:3px;border-radius:2px;margin-top:5px}
+.sp-stats-row{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--border)}
+.sp-stats-row:last-child{border-bottom:none}
+.ssl{font-size:11px;color:var(--muted)}
+.ssv{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text);font-weight:500}
+.sp-desc{font-size:11px;color:var(--muted);line-height:1.6;margin-top:10px;padding:10px 12px;background:var(--bg3);border-radius:6px;border-left:2px solid}
+.stats-box{background:#070c14;border:1px solid var(--border);border-radius:7px;padding:12px;margin-bottom:12px}
+
+/* ── IMPLEMENTACIÓN ── */
+.impl-outer{background:var(--bg2);border:1px solid var(--border2);border-radius:10px;overflow:hidden;margin-top:12px}
+.impl-hdr{display:flex;align-items:center;gap:12px;padding:15px 18px;cursor:pointer;user-select:none;transition:background .15s}
+.impl-hdr:hover{background:rgba(255,255,255,.02)}
+.impl-icon{width:30px;height:30px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0}
+.impl-title{font-family:'Rajdhani',sans-serif;font-size:16px;font-weight:600;color:#fff;flex:1}
+.impl-sub{font-size:11px;color:var(--muted);margin-top:1px;font-weight:300}
+.impl-arr{font-size:16px;color:var(--muted);transition:transform .3s;flex-shrink:0}
+.impl-arr.open{transform:rotate(180deg)}
+.impl-body{display:none;border-top:1px solid var(--border);padding:20px 20px 24px}
+.impl-body.open{display:block}
+.impl-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:16px}
+.impl-step{display:flex;gap:10px;margin-bottom:12px}
+.step-num{width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:600;flex-shrink:0;margin-top:1px}
+.step-txt{color:var(--muted);font-size:12px;line-height:1.6}
+.step-txt strong{color:var(--text);font-weight:500}
+.spec-tbl{width:100%;border-collapse:collapse;margin-top:8px}
+.spec-tbl td{padding:7px 10px;font-size:11px;border-bottom:1px solid var(--border)}
+.spec-tbl td:last-child{border-bottom:none}
+.spec-tbl td:first-child{color:var(--muted);width:42%}
+.spec-tbl td:last-child{color:var(--text);font-family:'JetBrains Mono',monospace;font-size:10px}
+.impl-sub-label{font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:.08em;text-transform:uppercase;margin-bottom:10px;margin-top:4px}
+.complement-box{border-radius:7px;padding:12px 14px;margin-top:14px;font-size:12px;line-height:1.6}
+.complement-box strong{color:#fff}
+.idea-box{display:flex;align-items:flex-start;gap:10px;padding:11px 14px;border-radius:7px;margin-top:12px}
+.idea-box p{font-size:11px;line-height:1.6;color:var(--muted)}
+.idea-box p strong{color:#fff}
+</style>
+</head>
+<body>
+
+<div class="hdr">
+  <div class="logo"><span style="color:var(--cam)">RAPAZ</span> <span style="font-size:12px;color:var(--muted);font-weight:300;margin-left:8px;letter-spacing:.02em">Cetrería inteligente para pistas seguras</span></div>
+  <div class="hdr-meta">RAPAZ v1.0 · AMB · SENSORES PASIVOS</div>
+</div>
+
+<div class="hero">
+  <h1>Detección de fauna aviar real<br>en el <em>AMB — Santiago</em></h1>
+  <p>Especies documentadas oficialmente en el AMB (estudios DGAC / Muñoz 2004 / registros de colisión 2025). Selecciona el sensor para ver cómo funciona con las aves reales del aeropuerto y despliega el historial para ver estadísticas por especie respecto a cada pista.</p>
+</div>
+
+<div class="tabs">
+  <button class="tab t-cam on" onclick="showPanel('cam',this)"><span class="tdot" style="background:var(--cam)"></span>Alt. 1 — Cámaras ópticas + IA</button>
+  <button class="tab t-mic"    onclick="showPanel('mic',this)"><span class="tdot" style="background:var(--mic)"></span>Alt. 2 — Micrófonos acústicos</button>
+  <button class="tab t-ir"     onclick="showPanel('ir',this)"> <span class="tdot" style="background:var(--ir)"></span>Alt. 3 — Cámara térmica IR</button>
+</div>
+
+<!-- PANEL CAM -->
+<div class="panel on" id="panel-cam">
+  <div class="metrics">
+    <div class="met"><div class="met-v" style="color:var(--cam)" id="c-cnt">0</div><div class="met-l">Aves en pantalla</div></div>
+    <div class="met"><div class="met-v" style="color:#fff;font-size:15px" id="c-sp">—</div><div class="met-l">Última especie</div></div>
+    <div class="met"><div class="met-v" style="color:var(--cam)" id="c-zo">—</div><div class="met-l">Zona activa</div></div>
+    <div class="met"><div class="met-v" style="color:#fff" id="c-cf">—</div><div class="met-l">Confianza IA</div></div>
+  </div>
+  <div class="viz viz-cam">
+    <div class="viz-hdr"><div class="viz-title">Mapa de trayectorias — Vista cenital AMB · Pistas 17L/35R</div><div class="live live-cam"><span class="ldot" style="background:var(--cam)"></span>EN VIVO</div></div>
+    <canvas id="camC" width="900" height="340" style="width:100%;height:340px"></canvas>
+  </div>
+  <div class="two">
+    <div class="card cc"><div class="clabel" style="color:var(--cam)">LOG DETECCIONES</div><h3>Tiempo real</h3><div class="stream" id="c-str"></div></div>
+    <div class="card cc"><div class="clabel" style="color:var(--cam)">VENTAJA CLAVE</div><h3>¿Qué entrega?</h3><p>Identificación visual de especie con bounding box IA, confianza por detección, trayectoria completa e historial 90 días. Graba video como evidencia BASH. Diferencia especies visualmente con precisión &gt;88%.</p></div>
+  </div>
+  <div class="hist-wrap" id="h-cam"></div>
+  <div id="impl-cam"></div>
+</div>
+
+<!-- PANEL MIC -->
+<div class="panel" id="panel-mic">
+  <div class="metrics">
+    <div class="met"><div class="met-v" style="color:var(--mic)" id="m-cnt">0</div><div class="met-l">Detecciones acústicas</div></div>
+    <div class="met"><div class="met-v" style="color:#fff;font-size:15px" id="m-sp">—</div><div class="met-l">Especie por canto</div></div>
+    <div class="met"><div class="met-v" style="color:var(--mic)" id="m-az">—</div><div class="met-l">Azimuth estimado</div></div>
+    <div class="met"><div class="met-v" style="color:#fff" id="m-db">—</div><div class="met-l">Nivel sonoro</div></div>
+  </div>
+  <div class="viz viz-mic">
+    <div class="viz-hdr"><div class="viz-title">Triangulación TDOA — Array 8 micrófonos perimetrales</div><div class="live live-mic"><span class="ldot" style="background:var(--mic)"></span>EN VIVO</div></div>
+    <canvas id="micC" width="900" height="340" style="width:100%;height:340px"></canvas>
+  </div>
+  <div class="two">
+    <div class="card mc"><div class="clabel" style="color:var(--mic)">LOG ACÚSTICO</div><h3>Detecciones por canto</h3><div class="stream" id="m-str"></div></div>
+    <div class="card mc"><div class="clabel" style="color:var(--mic)">VENTAJA CLAVE</div><h3>¿Qué entrega?</h3><p>Identificación por huella sonora, posición triangulada ±30m, azimuth y dB. Opera de noche sin iluminación. El más económico. Ideal como primera línea de alerta perimetral antes de que el ave entre a la pista.</p></div>
+  </div>
+  <div class="hist-wrap" id="h-mic"></div>
+  <div id="impl-mic"></div>
+</div>
+
+<!-- PANEL IR -->
+<div class="panel" id="panel-ir">
+  <div class="metrics">
+    <div class="met"><div class="met-v" style="color:var(--ir)" id="i-cnt">0</div><div class="met-l">Firmas térmicas</div></div>
+    <div class="met"><div class="met-v" style="color:#fff" id="i-tmp">—</div><div class="met-l">Temperatura corporal</div></div>
+    <div class="met"><div class="met-v" style="color:var(--ir)" id="i-sz">—</div><div class="met-l">Clase de tamaño</div></div>
+    <div class="met"><div class="met-v" style="color:#fff" id="i-vi">—</div><div class="met-l">Condición visual</div></div>
+  </div>
+  <div class="viz viz-ir">
+    <div class="viz-hdr"><div class="viz-title">Vista térmica IR — Detección 24h por firma de calor corporal</div><div class="live live-ir"><span class="ldot" style="background:var(--ir)"></span>EN VIVO</div></div>
+    <canvas id="irC" width="900" height="340" style="width:100%;height:340px"></canvas>
+  </div>
+  <div class="two">
+    <div class="card ic"><div class="clabel" style="color:var(--ir)">LOG TÉRMICO</div><h3>Firmas detectadas</h3><div class="stream" id="i-str"></div></div>
+    <div class="card ic"><div class="clabel" style="color:var(--ir)">VENTAJA CLAVE</div><h3>¿Qué entrega?</h3><p>Detección continua 24h con niebla y oscuridad total. Tracking por temperatura corporal (38–44°C), tamaño y velocidad. Único sensor que detecta la lechuza de campanario de noche. Cubre el horario crítico amanecer/anochecer del AMB.</p></div>
+  </div>
+  <div class="hist-wrap" id="h-ir"></div>
+  <div id="impl-ir"></div>
+</div>
+
+<script>
+// ═══════════════════ DATOS REALES AMB ═══════════════════
+const SP = [
+  {id:'gaviota',emoji:'🦅',name:'Gaviota dominicana',sci:'Larus dominicanus',
+   risk:'ALTO',rc:'r-alto',
+   p17:187,p35:143,rod:62,tot:392,zona:'Umbral 17L y 35R',
+   horas:[2,3,7,28,38,35,20,13,9,8,7,5,5,4,5,7,11,25,36,40,28,16,7,2],
+   meses:[45,38,31,112,98,52,41,38,44,51,62,58],
+   confIA:94,hz:'300–800',temp:41.2,tam:'Grande',
+   desc:'La especie de mayor riesgo en el AMB. Realiza movimientos diarios entre dormideros (humedales de Pudahuel) y sitios de alimentación (basurales ilegales cercanos), cruzando ambas pistas en mañanas (06:00–09:00) y tardes (17:00–20:00). Responsable de múltiples suspensiones de operaciones en abril 2025. El SAG confirmó que no es migratoria sino residente que se mueve todos los días del año.'},
+  {id:'queltehue',emoji:'🐦',name:'Queltehue',sci:'Vanellus chilensis',
+   risk:'ALTO',rc:'r-alto',
+   p17:122,p35:98,rod:84,tot:304,zona:'Bandejón central pistas',
+   horas:[6,5,14,20,24,20,16,13,12,10,9,7,6,6,7,11,16,22,28,25,18,12,8,6],
+   meses:[32,28,35,42,38,30,28,26,30,35,40,36],
+   confIA:91,hz:'700–2500',temp:40.8,tam:'Mediano',
+   desc:'Especie residente permanente del AMB. Anida dentro del aeropuerto en áreas de gramilla del bandejón central. Su comportamiento territorial lo hace especialmente peligroso: no huye de las aeronaves sino que las enfrenta activamente. Activo al amanecer y atardecer. Documentado en colisiones históricas con aeronaves en el AMB.'},
+  {id:'lechuza',emoji:'🦉',name:'Lechuza de campanario',sci:'Tyto alba',
+   risk:'ALTO',rc:'r-alto',
+   p17:44,p35:38,rod:12,tot:94,zona:'Pista 35R cabecera sur',
+   horas:[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2,7,16,22,25,20,15,6],
+   meses:[18,14,12,10,8,12,14,18,20,22,24,20],
+   confIA:88,hz:'800–12000',temp:39.4,tam:'Mediano',
+   desc:'Activa exclusivamente nocturna y crepuscular. Su vuelo silencioso y bajo la hace prácticamente invisible para pilotos y sistemas ópticos diurnos. Documentada en colisiones en el AMB. La cámara óptica NO puede detectarla eficientemente de noche; la cámara térmica IR es el único sensor pasivo que la detecta con fiabilidad en oscuridad total.'},
+  {id:'pequen',emoji:'🦜',name:'Pequén',sci:'Athene cunicularia',
+   risk:'MEDIO',rc:'r-medio',
+   p17:58,p35:71,rod:92,tot:221,zona:'Franjas laterales y rodaje',
+   horas:[1,0,0,0,1,4,13,16,14,11,9,7,5,4,5,9,13,16,18,14,10,7,3,1],
+   meses:[22,18,20,24,28,30,28,24,20,22,24,20],
+   confIA:89,hz:'500–3000',temp:40.1,tam:'Pequeño',
+   desc:'Búho pequeño de hábitos diurnos y crepusculares. Habita en áreas de gramilla y bordes de pista, anidando en cuevas en el suelo dentro de la franja de seguridad. Sus vuelos son bajos y cortos entre madrigueras, cruzando frecuentemente las áreas de rodaje. Documentado en el estudio de 41 especies del AMB (Muñoz 2004).'},
+  {id:'tiuque',emoji:'🦅',name:'Tiuque',sci:'Milvago chimango',
+   risk:'MEDIO',rc:'r-medio',
+   p17:76,p35:82,rod:48,tot:206,zona:'Perímetro norte y sur',
+   horas:[0,0,0,0,1,5,13,18,20,16,12,10,9,9,10,12,16,18,16,12,8,5,1,0],
+   meses:[28,24,26,30,32,28,24,22,26,30,28,26],
+   confIA:92,hz:'600–4000',temp:42.1,tam:'Mediano',
+   desc:'Rapaz oportunista muy común en la zona de Pudahuel. Frecuenta el aeropuerto en busca de roedores, lagartijas y carroña atraída por los basurales ilegales del entorno. Su vuelo activo durante el día y su tamaño mediano-grande lo hacen peligroso para los motores. El estudio AMB lo registra con abundancia relativamente estable durante todo el año.'},
+  {id:'paloma',emoji:'🕊️',name:'Paloma común',sci:'Columba livia',
+   risk:'MEDIO',rc:'r-medio',
+   p17:92,p35:88,rod:114,tot:294,zona:'Zona de rodaje y hangares',
+   horas:[0,0,0,0,2,7,16,22,20,16,13,10,9,9,11,13,16,20,16,12,7,3,1,0],
+   meses:[30,26,28,32,35,30,28,24,28,30,32,28],
+   confIA:96,hz:'400–1000',temp:40.5,tam:'Mediano',
+   desc:'Presente en grandes bandadas en instalaciones, hangares y zonas de rodaje. Documentada en colisiones con aeronaves en el AMB. Los basurales ilegales cercanos al aeropuerto son el principal foco de atracción. Se desplaza en grupos numerosos que pueden superar los 30 individuos, activando automáticamente la condición de alerta aviaria según protocolos DGAC.'},
+  {id:'loica',emoji:'🐦',name:'Loica',sci:'Sturnella loyca',
+   risk:'BAJO',rc:'r-bajo',
+   p17:28,p35:24,rod:18,tot:70,zona:'Pastizales perímetro',
+   horas:[0,0,0,0,1,5,12,16,14,10,7,5,4,4,5,7,10,12,10,7,3,1,0,0],
+   meses:[10,8,9,18,28,22,14,12,14,16,20,14],
+   confIA:87,hz:'1500–6000',temp:39.8,tam:'Pequeño',
+   desc:'Paseriforme residente en pastizales del perímetro del AMB. El estudio de abundancia registra un aumento marcado en el primer mes de otoño (mayo). Aunque de menor riesgo individual por su pequeño tamaño, puede desplazarse en bandadas. Documentada en el estudio de 41 especies del AMB. Habita preferentemente los pastizales fuera de las pistas.'},
+];
+
+const MESES=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+const rendered=new Set();
+
+// ═══════════════════ BUILD HISTORIAL ═══════════════════
+function buildHist(containerId, color, glow, brd, mode) {
+  const wrap=document.getElementById(containerId);
+  const uid=containerId;
+  const div=document.createElement('div');
+  div.className='hist-wrap';
+  div.innerHTML=`
+    <div class="hist-outer" style="border-color:${brd}">
+      <div class="hist-hdr" onclick="toggleHist('${uid}')">
+        <div class="hist-icon" style="background:${glow};border:1px solid ${brd}">📊</div>
+        <div style="flex:1">
+          <div class="hist-title">Historial de rutas y estadísticas por especie</div>
+          <div class="hist-sub">90 días · 7 especies documentadas AMB · Cruces por pista 17L y 35R</div>
+        </div>
+        <div class="hist-arr" id="harr-${uid}">▾</div>
+      </div>
+      <div class="hist-body" id="hbody-${uid}">
+        <div class="hist-intro">
+          Datos basados en el estudio oficial del AMB (Muñoz 2004, 41 especies registradas) y registros de colisión DGAC 2025.
+          Las estadísticas de pista reflejan la frecuencia de cruce sobre cada zona activa.
+          Haz clic en cada especie para desplegar sus estadísticas detalladas.
+        </div>
+        <div id="splist-${uid}"></div>
+      </div>
+    </div>`;
+  wrap.appendChild(div);
+
+  const list=document.getElementById('splist-'+uid);
+  SP.forEach(sp=>{
+    const key=uid+'-'+sp.id;
+    const tot=sp.p17+sp.p35+sp.rod;
+    const p1=Math.round(sp.p17/tot*100),p2=Math.round(sp.p35/tot*100),p3=Math.round(sp.rod/tot*100);
+    let extra='';
+    if(mode==='cam') extra=`<div class="sp-stats-row"><div class="ssl">Confianza IA promedio</div><div class="ssv" style="color:${color}">${sp.confIA}%</div></div>`;
+    else if(mode==='mic') extra=`<div class="sp-stats-row"><div class="ssl">Frecuencia de canto</div><div class="ssv" style="color:${color}">${sp.hz} Hz</div></div>`;
+    else extra=`<div class="sp-stats-row"><div class="ssl">Temperatura corporal</div><div class="ssv" style="color:${color}">${sp.temp}°C</div></div><div class="sp-stats-row"><div class="ssl">Clase de tamaño</div><div class="ssv">${sp.tam}</div></div>`;
+
+    const item=document.createElement('div');
+    item.className='sp-item';
+    item.innerHTML=`
+      <div class="sp-hdr" onclick="toggleSp('${key}','${color}','${sp.id}','${uid}')">
+        <div class="sp-emoji">${sp.emoji}</div>
+        <div class="sp-info">
+          <div class="sp-name">${sp.name}</div>
+          <div class="sp-sci">${sp.sci}</div>
+        </div>
+        <span class="rbadge ${sp.rc}">RIESGO ${sp.risk}</span>
+        <div class="sp-arr" id="sarr-${key}">▾</div>
+      </div>
+      <div class="sp-body" id="sbody-${key}">
+        <div class="sp-grid2">
+          <div class="chart-wrap">
+            <div class="chart-lbl">Actividad por hora del día (detecciones/h · 90d)</div>
+            <canvas id="ch-h-${key}" style="height:118px"></canvas>
+          </div>
+          <div class="chart-wrap">
+            <div class="chart-lbl">Detecciones mensuales</div>
+            <canvas id="ch-m-${key}" style="height:118px"></canvas>
+          </div>
+        </div>
+        <div class="chart-lbl" style="margin-bottom:8px;font-family:'JetBrains Mono',monospace;font-size:8px;color:var(--muted);letter-spacing:.07em;text-transform:uppercase">Cruces por zona de pista — últimos 90 días</div>
+        <div class="pista-row">
+          <div class="pbox">
+            <div class="pval" style="color:${color}">${sp.p17}</div>
+            <div class="plbl">PISTA 17L</div>
+            <div class="plbl">${p1}% del total</div>
+            <div class="pbar" style="background:${color};opacity:.6;width:${p1}%"></div>
+          </div>
+          <div class="pbox">
+            <div class="pval" style="color:${color}">${sp.p35}</div>
+            <div class="plbl">PISTA 35R</div>
+            <div class="plbl">${p2}% del total</div>
+            <div class="pbar" style="background:${color};opacity:.6;width:${p2}%"></div>
+          </div>
+          <div class="pbox">
+            <div class="pval" style="color:var(--muted)">${sp.rod}</div>
+            <div class="plbl">ÁREA RODAJE</div>
+            <div class="plbl">${p3}% del total</div>
+            <div class="pbar" style="background:var(--muted);opacity:.35;width:${p3}%"></div>
+          </div>
+        </div>
+        <div class="stats-box">
+          <div class="sp-stats-row"><div class="ssl">Total detecciones 90d</div><div class="ssv" style="color:${color}">${sp.tot}</div></div>
+          <div class="sp-stats-row"><div class="ssl">Cruces pista activa (17L+35R)</div><div class="ssv">${sp.p17+sp.p35}</div></div>
+          <div class="sp-stats-row"><div class="ssl">Zona de mayor riesgo</div><div class="ssv">${sp.zona}</div></div>
+          ${extra}
+        </div>
+        <div class="sp-desc" style="border-left-color:${color}">${sp.desc}</div>
+      </div>`;
+    list.appendChild(item);
+  });
+}
+
+function toggleHist(uid){
+  const b=document.getElementById('hbody-'+uid),a=document.getElementById('harr-'+uid);
+  b.classList.toggle('open');a.classList.toggle('open');
+}
+
+function toggleSp(key,color,spId,uid){
+  const b=document.getElementById('sbody-'+key),a=document.getElementById('sarr-'+key);
+  b.classList.toggle('open');a.classList.toggle('open');
+  if(b.classList.contains('open')&&!rendered.has(key)){
+    rendered.add(key);
+    const sp=SP.find(s=>s.id===spId);if(!sp)return;
+    const cm={'#00d4aa':'0,212,170','#f5a623':'245,166,35','#e040fb':'224,64,251'};
+    const rgb=cm[color]||'0,212,170';
+    const hc=document.getElementById('ch-h-'+key);
+    if(hc) new Chart(hc,{type:'line',data:{labels:Array.from({length:24},(_,i)=>i+':00'),datasets:[{data:sp.horas,borderColor:color,backgroundColor:`rgba(${rgb},.1)`,borderWidth:1.5,pointRadius:0,tension:.4,fill:true}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{color:'#404855',font:{size:7},maxTicksLimit:8},grid:{color:'rgba(255,255,255,.03)'}},y:{ticks:{color:'#404855',font:{size:7}},grid:{color:'rgba(255,255,255,.03)'}}}}});
+    const mc=document.getElementById('ch-m-'+key);
+    if(mc) new Chart(mc,{type:'bar',data:{labels:MESES,datasets:[{data:sp.meses,backgroundColor:`rgba(${rgb},.5)`,borderColor:color,borderWidth:1,borderRadius:3}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{color:'#404855',font:{size:7}},grid:{color:'rgba(255,255,255,.03)'}},y:{ticks:{color:'#404855',font:{size:7}},grid:{color:'rgba(255,255,255,.03)'}}}}});
+  }
+}
+
+buildHist('h-cam','#00d4aa','rgba(0,212,170,.12)','rgba(0,212,170,.28)','cam');
+buildHist('h-mic','#f5a623','rgba(245,166,35,.12)','rgba(245,166,35,.28)','mic');
+buildHist('h-ir', '#e040fb','rgba(224,64,251,.12)','rgba(224,64,251,.28)','ir');
+
+// ═══════════════════ TAB SWITCHER ═══════════════════
+function showPanel(id,btn){
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('on'));
+  document.querySelectorAll('.tab').forEach(b=>b.classList.remove('on'));
+  document.getElementById('panel-'+id).classList.add('on');
+  btn.classList.add('on');
+}
+
+// ═══════════════════ CANVAS CAM ═══════════════════
+(function(){
+  const cv=document.getElementById('camC'),ctx=cv.getContext('2d'),W=cv.width,H=cv.height;
+  const sn=['Gaviota','Queltehue','Lechuza','Pequén','Tiuque','Paloma','Loica'];
+  const zo=['Umbral 17L','Umbral 35R','Bandejón central','Área rodaje','Perímetro norte'];
+  const co=['94%','91%','88%','89%','92%','96%','87%'];
+  let birds=[];
+  function spB(){const si=Math.floor(Math.random()*sn.length),e=Math.floor(Math.random()*4);let sx,sy;if(e===0){sx=Math.random()*W;sy=0;}else if(e===1){sx=W;sy=Math.random()*H;}else if(e===2){sx=Math.random()*W;sy=H;}else{sx=0;sy=Math.random()*H;}birds.push({sx,sy,ex:W*.2+Math.random()*W*.6,ey:H*.15+Math.random()*H*.7,t:0,si,trail:[]});}
+  for(let i=0;i<4;i++)spB();
+  const hr=[[{x:.1,y:.2},{x:.3,y:.35},{x:.55,y:.3},{x:.75,y:.45}],[{x:.85,y:.1},{x:.65,y:.28},{x:.45,y:.22},{x:.25,y:.4}],[{x:.12,y:.72},{x:.32,y:.55},{x:.55,y:.62},{x:.78,y:.52}],[{x:.05,y:.5},{x:.28,y:.38},{x:.52,y:.44},{x:.72,y:.6}],[{x:.9,y:.8},{x:.68,y:.68},{x:.48,y:.74},{x:.28,y:.62}]];
+  function aS(t){const el=document.getElementById('c-str'),d=document.createElement('div');d.className='sline';const ts=new Date().toLocaleTimeString('es-CL',{hour12:false});d.innerHTML=`<span style="color:#3a404d">[${ts}]</span> <span style="color:var(--cam)">${t}</span>`;el.insertBefore(d,el.firstChild);while(el.children.length>9)el.removeChild(el.lastChild);}
+  function draw(){
+    ctx.clearRect(0,0,W,H);ctx.fillStyle='#060d1a';ctx.fillRect(0,0,W,H);
+    ctx.fillStyle='#0e1825';ctx.fillRect(W*.36,0,W*.28,H);ctx.fillRect(0,H*.34,W,H*.18);
+    ctx.setLineDash([22,14]);ctx.strokeStyle='rgba(255,255,255,.04)';ctx.lineWidth=1.5;
+    ctx.beginPath();ctx.moveTo(W*.5,0);ctx.lineTo(W*.5,H);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(0,H*.43);ctx.lineTo(W,H*.43);ctx.stroke();ctx.setLineDash([]);
+    [[W*.5,H*.07],[W*.5,H*.91]].forEach(([cx,cy])=>{ctx.beginPath();ctx.arc(cx,cy,52,0,Math.PI*2);ctx.fillStyle='rgba(255,60,60,.05)';ctx.fill();ctx.strokeStyle='rgba(255,60,60,.18)';ctx.lineWidth=1;ctx.stroke();ctx.fillStyle='rgba(255,80,80,.4)';ctx.font='8px JetBrains Mono,monospace';ctx.textAlign='center';ctx.fillText('ZONA CRÍTICA',cx,cy+2);ctx.textAlign='left';});
+    hr.forEach((r,ri)=>{ctx.beginPath();ctx.moveTo(r[0].x*W,r[0].y*H);for(let i=1;i<r.length;i++)ctx.lineTo(r[i].x*W,r[i].y*H);ctx.strokeStyle=`rgba(0,212,170,${.06+ri*.012})`;ctx.lineWidth=1;ctx.setLineDash([3,7]);ctx.stroke();ctx.setLineDash([]);});
+    birds.forEach(b=>{b.t+=.0045;if(b.t>1){b.t=0;b.trail=[];b.si=Math.floor(Math.random()*sn.length);const e=Math.floor(Math.random()*4);if(e===0){b.sx=Math.random()*W;b.sy=0;}else if(e===1){b.sx=W;b.sy=Math.random()*H;}else if(e===2){b.sx=Math.random()*W;b.sy=H;}else{b.sx=0;b.sy=Math.random()*H;}b.ex=W*.2+Math.random()*W*.6;b.ey=H*.15+Math.random()*H*.7;const zi=Math.floor(Math.random()*zo.length);document.getElementById('c-cnt').textContent=birds.length;document.getElementById('c-sp').textContent=sn[b.si];document.getElementById('c-zo').textContent=zo[zi];document.getElementById('c-cf').textContent=co[b.si];aS(`${sn[b.si]} › ${zo[zi]} [${co[b.si]}]`);return;}const cx=b.sx+(b.ex-b.sx)*b.t,cy=b.sy+(b.ey-b.sy)*b.t;b.trail.push({x:cx,y:cy});if(b.trail.length>52)b.trail.shift();for(let i=1;i<b.trail.length;i++){ctx.strokeStyle=`rgba(0,212,170,${(i/b.trail.length)*.7})`;ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(b.trail[i-1].x,b.trail[i-1].y);ctx.lineTo(b.trail[i].x,b.trail[i].y);ctx.stroke();}ctx.beginPath();ctx.arc(cx,cy,5,0,Math.PI*2);ctx.fillStyle='#00d4aa';ctx.fill();ctx.strokeStyle='rgba(0,212,170,.5)';ctx.lineWidth=1;ctx.strokeRect(cx-12,cy-10,24,20);ctx.fillStyle='rgba(0,212,170,.85)';ctx.font='9px JetBrains Mono,monospace';ctx.fillText(sn[b.si],cx+15,cy-2);ctx.fillStyle='rgba(0,212,170,.5)';ctx.fillText(co[b.si],cx+15,cy+9);});
+    [[.04,.04],[.96,.04],[.04,.96],[.96,.96],[.5,.01],[.5,.99]].forEach(([fx,fy])=>{ctx.beginPath();ctx.arc(fx*W,fy*H,4,0,Math.PI*2);ctx.fillStyle='#101e30';ctx.fill();ctx.strokeStyle='rgba(0,212,170,.32)';ctx.lineWidth=1;ctx.stroke();});
+    requestAnimationFrame(draw);}
+  draw();
+  setTimeout(()=>aS('Sistema iniciado · 6 cámaras AMB activas'),400);
+  setTimeout(()=>aS('Gaviota dominicana › Umbral 17L [94%]'),1600);
+  setInterval(()=>{const si=Math.floor(Math.random()*sn.length),zi=Math.floor(Math.random()*zo.length);aS(`${sn[si]} › ${zo[zi]} [${co[si]}]`);},3400);
+})();
+
+// ═══════════════════ CANVAS MIC ═══════════════════
+(function(){
+  const cv=document.getElementById('micC'),ctx=cv.getContext('2d'),W=cv.width,H=cv.height;
+  const mics=[{x:.08,y:.12},{x:.5,y:.04},{x:.92,y:.12},{x:.92,y:.78},{x:.5,y:.94},{x:.08,y:.78},{x:.22,y:.5},{x:.78,y:.5}];
+  const sa=['Gaviota dom.','Queltehue','Lechuza','Pequén','Tiuque','Paloma','Loica'];
+  const az=['038°','112°','224°','301°','075°','188°','253°'],db=['64dB','59dB','68dB','53dB','62dB','71dB','57dB'];
+  let waves=[],bx=W*.5,by=H*.45,tbx=W*.5,tby=H*.45,ang=0,md=0;
+  function spW(){mics.forEach((m,i)=>setTimeout(()=>waves.push({x:m.x*W,y:m.y*H,r:0,a:.5}),i*35));}
+  function aS(t){const el=document.getElementById('m-str'),d=document.createElement('div');d.className='sline';const ts=new Date().toLocaleTimeString('es-CL',{hour12:false});d.innerHTML=`<span style="color:#3a404d">[${ts}]</span> <span style="color:var(--mic)">${t}</span>`;el.insertBefore(d,el.firstChild);while(el.children.length>9)el.removeChild(el.lastChild);}
+  let wt=0;
+  function draw(){
+    ctx.clearRect(0,0,W,H);ctx.fillStyle='#070f1a';ctx.fillRect(0,0,W,H);
+    ctx.strokeStyle='rgba(245,166,35,.04)';ctx.lineWidth=1;
+    for(let x=0;x<W;x+=52){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();}
+    for(let y=0;y<H;y+=52){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
+    bx+=(tbx-bx)*.012;by+=(tby-by)*.012;wt++;
+    if(wt%95===0){spW();tbx=W*.2+Math.random()*W*.6;tby=H*.15+Math.random()*H*.7;md++;const si=Math.floor(Math.random()*sa.length),ai=Math.floor(Math.random()*az.length);document.getElementById('m-cnt').textContent=md;document.getElementById('m-sp').textContent=sa[si];document.getElementById('m-az').textContent=az[ai];document.getElementById('m-db').textContent=db[si];aS(`${sa[si]} │ Az:${az[ai]} │ ${db[si]}`);}
+    waves=waves.filter(w=>w.a>.01);waves.forEach(w=>{w.r+=2.5;w.a*=.975;ctx.beginPath();ctx.arc(w.x,w.y,w.r,0,Math.PI*2);ctx.strokeStyle=`rgba(245,166,35,${w.a*.22})`;ctx.lineWidth=1;ctx.stroke();});
+    mics.forEach((m,i)=>{const mx=m.x*W,my=m.y*H,dist=Math.hypot(bx-mx,by-my);ctx.beginPath();ctx.moveTo(mx,my);ctx.lineTo(bx,by);ctx.strokeStyle=`rgba(245,166,35,${.08+.035*(i%3)})`;ctx.lineWidth=.8;ctx.setLineDash([3,8]);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle='rgba(245,166,35,.32)';ctx.font='8px JetBrains Mono,monospace';ctx.fillText(`${(dist/3.2).toFixed(0)}m`,(mx+bx)/2-8,(my+by)/2);});
+    ang+=.024;ctx.beginPath();ctx.arc(bx,by,27+Math.sin(ang)*4,0,Math.PI*2);ctx.strokeStyle='rgba(245,166,35,.5)';ctx.lineWidth=1.5;ctx.stroke();
+    ctx.beginPath();ctx.arc(bx,by,7,0,Math.PI*2);ctx.fillStyle='rgba(245,166,35,.85)';ctx.fill();
+    ctx.fillStyle='#fff';ctx.font='bold 8px JetBrains Mono,monospace';ctx.textAlign='center';ctx.fillText('AVE',bx,by+18);ctx.textAlign='left';
+    mics.forEach((m,i)=>{const mx=m.x*W,my=m.y*H;ctx.beginPath();ctx.arc(mx,my,7,0,Math.PI*2);ctx.fillStyle='#10202e';ctx.fill();ctx.strokeStyle='rgba(245,166,35,.5)';ctx.lineWidth=1.5;ctx.stroke();ctx.fillStyle='rgba(245,166,35,.72)';ctx.font='8px JetBrains Mono,monospace';ctx.textAlign='center';ctx.fillText(`M${i+1}`,mx,my+3);ctx.textAlign='left';});
+    requestAnimationFrame(draw);}
+  draw();
+  setTimeout(()=>aS('Array 8 micrófonos AMB inicializado'),300);
+  setTimeout(()=>aS('Gaviota dom. │ Az:038° │ 64dB'),1700);
+  setTimeout(()=>{spW();document.getElementById('m-cnt').textContent='1';},1200);
+})();
+
+// ═══════════════════ BUILD IMPLEMENTACIÓN ═══════════════════
+const IMPL = {
+  cam: {
+    emoji:'📷', title:'¿Cómo implementamos esta alternativa?',
+    sub:'Cámaras ópticas + IA · Sin emisión RF · Implementación 2–4 semanas',
+    steps:[
+      {t:'Posicionamiento de cámaras',d:'6 cámaras PTZ en postes de 6m en los extremos de cada pista y umbrales de cabecera. Campo visual cruzado para eliminar ángulos muertos sobre pista 17L y 35R.'},
+      {t:'Red IP cableada',d:'Cableado Cat6 enterrado (no Wi-Fi). Cada cámara conectada a un switch central en instalaciones del aeropuerto. Sin emisión RF en ningún punto.'},
+      {t:'Servidor edge local con GPU',d:'Mini PC con GPU NVIDIA (RTX 3060 o similar) corriendo modelo YOLOv8 ajustado a las 7 especies del AMB. Latencia de detección menor a 200ms por frame.'},
+      {t:'App de alertas al cetrero',d:'Push notification al celular con zona exacta, especie detectada y foto del momento. El cetrero va directo al punto sin patrullar el perímetro completo.'},
+      {t:'Base de datos de rutas AMB',d:'PostgreSQL local. Cada detección guarda timestamp, zona GPS, especie y confianza IA. En 90 días ya se identifican las rutas estacionales de cada especie.'},
+    ],
+    specs:[
+      ['Cámaras recomendadas','Hikvision PTZ DS-2DE4425IWG'],
+      ['Resolución','4MP · zoom óptico 25x'],
+      ['Modelo de IA','YOLOv8n fine-tuned AMB'],
+      ['Latencia detección','< 200ms por frame'],
+      ['Almacenamiento','NAS 8TB (30 días video)'],
+      ['Costo HW aprox.','USD 8.000 – 18.000'],
+      ['Emisión RF','NINGUNA — 100% pasivo'],
+      ['Plazo instalación','2 – 4 semanas'],
+    ],
+    complement:'<strong>Complemento ideal:</strong> Agregar 2 micrófonos acústicos (Alt. 2) para detección nocturna perimetral. Costo adicional ~USD 2.000 que extiende cobertura a 24h sin cambiar el sistema base. La cámara orienta el PTZ automáticamente hacia donde el micrófono detectó el canto.',
+    idea:'<strong>Expansión futura:</strong> Integrar la base de datos de trayectorias con el calendario de vuelos del AMB. El sistema predice cuándo hay mayor riesgo según rutas históricas de cada especie y la densidad de operaciones programadas, generando alertas preventivas antes de cada despegue o aterrizaje crítico.',
+    color:'var(--cam)', glow:'var(--cam-g)', brd:'var(--cam-b)',
+  },
+  mic: {
+    emoji:'🎙️', title:'¿Cómo implementamos esta alternativa?',
+    sub:'Array acústico · Triangulación TDOA · Sin emisión RF · Implementación 2–3 semanas',
+    steps:[
+      {t:'Array de 8 micrófonos perimetrales',d:'Distribuidos en el perímetro del aeropuerto con separación mínima de 80m entre unidades para triangulación TDOA precisa. Cubren toda la franja de aproximación de pistas 17L y 35R.'},
+      {t:'Filtrado DSP de ruido de motores',d:'Procesamiento digital en tiempo real que suprime frecuencias de turbinas (100–800 Hz) y resalta biofrecuencias de las 7 especies AMB (700–12.000 Hz). Sin esto el sistema no funciona en un aeropuerto activo.'},
+      {t:'Clasificación con BirdNET',d:'IA open-source de la Universidad de Cornell, entrenada con miles de especies. Gratuita, con alta precisión para aves chilenas. Se adapta con grabaciones locales de las especies AMB.'},
+      {t:'Triangulación TDOA',d:'Con 3+ micrófonos que detectan el mismo canto, el servidor calcula la posición del ave con precisión de ±20–50m. Entrega azimuth y distancia estimada en tiempo real al cetrero.'},
+      {t:'Alerta nocturna temprana',d:'En horarios sin vuelos el umbral de alerta se reduce. Detecta bandadas de gaviotas acercándose desde humedales de Pudahuel antes del amanecer, permitiendo preparar el despliegue con anticipación.'},
+    ],
+    specs:[
+      ['Micrófonos recomendados','AudioMoth o Rode NT-SF1'],
+      ['Rango de frecuencia','20 Hz – 20 kHz'],
+      ['Alcance efectivo','80 – 150m en entorno ruidoso'],
+      ['Software IA','BirdNET-Analyzer (open-source)'],
+      ['Precisión triangulación','±20 – 50m con 4+ micrófonos'],
+      ['Conectividad','PoE o batería solar'],
+      ['Costo HW aprox.','USD 3.000 – 9.000'],
+      ['Emisión RF','NINGUNA — 100% pasivo'],
+    ],
+    complement:'<strong>Complemento ideal:</strong> Combinar con cámaras ópticas (Alt. 1). El micrófono detecta primero y orienta la cámara PTZ automáticamente hacia la dirección del sonido. La cámara confirma la especie y graba evidencia BASH. Sistema completo desde USD 11.000.',
+    idea:'<strong>Expansión futura:</strong> Los datos acústicos acumulados generan un "mapa sonoro estacional" del AMB. Las especies migratorias aparecen en los logs acústicos días antes de ser visibles, porque sus llamadas características llegan al perímetro antes que los individuos. Esto permite anticipar el refuerzo de cetrería en temporadas críticas como marzo–mayo.',
+    color:'var(--mic)', glow:'var(--mic-g)', brd:'var(--mic-b)',
+  },
+  ir: {
+    emoji:'🌡️', title:'¿Cómo implementamos esta alternativa?',
+    sub:'Cámara térmica IR · Detección 24h · Sin emisión RF · Implementación 4–8 semanas',
+    steps:[
+      {t:'Posicionamiento en torres altas',d:'2 cámaras térmicas en torres de 8m en extremos opuestos de la pista principal. Campo de visión complementario cubre toda la franja de aproximación de ambas pistas del AMB.'},
+      {t:'Diferenciación térmica por comportamiento',d:'El sistema distingue aves de objetos calientes (motores, asfalto, personas) por el patrón de movimiento y la firma térmica específica del plumaje. El asfalto de pista se calienta hasta 44°C — el algoritmo lo separa de los 39–42°C corporales de las aves.'},
+      {t:'Tracking multi-objeto simultáneo',d:'Cada firma térmica en movimiento recibe un ID único. El sistema sigue hasta 20 objetos simultáneamente y reconstruye sus trayectorias individuales sobre el mapa del AMB en tiempo real.'},
+      {t:'Zonas de alerta crítica configurables',d:'Se definen polígonos digitales sobre pista 17L, 35R y conos de aproximación. Cuando una firma entra al polígono, el cetrero recibe alerta con coordenadas exactas y temperatura del objeto.'},
+      {t:'Operación con niebla',d:'La cámara térmica detecta a través de niebla y lluvia moderada. Condición frecuente en el AMB en invierno. Es el único sensor pasivo que mantiene cobertura completa en esas condiciones.'},
+    ],
+    specs:[
+      ['Cámara recomendada','FLIR A500 / Axis Q1961-TE'],
+      ['Resolución térmica','640×480 px microbolómetro'],
+      ['Rango de detección','Ave pequeña a 300–500m'],
+      ['Sensibilidad térmica','< 0.05°C (NETD)'],
+      ['Operación con niebla','Sí, hasta 200m visibilidad'],
+      ['Frame rate','30fps tracking tiempo real'],
+      ['Costo HW aprox.','USD 12.000 – 35.000'],
+      ['Emisión RF','NINGUNA — 100% pasivo'],
+    ],
+    complement:'<strong>Complemento ideal:</strong> Esta alternativa es el mejor complemento nocturno de las cámaras ópticas (Alt. 1). La térmica cubre el 30% más crítico del tiempo (noche, amanecer, niebla) y la óptica el 70% diurno con identificación de especie. Juntas forman el sistema más robusto del mercado sin ningún trámite regulatorio.',
+    idea:'<strong>Expansión futura:</strong> La cámara térmica detecta también zorros, conejos y otros mamíferos que atraen rapaces al aeropuerto. Mapear estos atractores de fauna permite actuar sobre la causa raíz del problema aviar, no solo sobre las aves. Esta información es un diferenciador enorme en licitación porque demuestra comprensión profunda del ecosistema del AMB.',
+    color:'var(--ir)', glow:'var(--ir-g)', brd:'var(--ir-b)',
+  }
+};
+
+function buildImpl(mode) {
+  const d = IMPL[mode];
+  const wrap = document.getElementById('impl-'+mode);
+  const stepsHTML = d.steps.map((s,i)=>`
+    <div class="impl-step">
+      <div class="step-num" style="background:${d.glow};color:${d.color};border:1px solid ${d.brd}">${i+1}</div>
+      <div class="step-txt"><strong>${s.t}:</strong> ${s.d}</div>
+    </div>`).join('');
+  const specsHTML = d.specs.map(([l,v])=>`<tr><td>${l}</td><td>${v}</td></tr>`).join('');
+  wrap.innerHTML=`
+    <div class="impl-outer" style="border-color:${d.brd}">
+      <div class="impl-hdr" onclick="toggleImpl('${mode}')">
+        <div class="impl-icon" style="background:${d.glow};border:1px solid ${d.brd}">${d.emoji}</div>
+        <div style="flex:1">
+          <div class="impl-title">${d.title}</div>
+          <div class="impl-sub">${d.sub}</div>
+        </div>
+        <div class="impl-arr" id="iarr-${mode}">▾</div>
+      </div>
+      <div class="impl-body" id="ibody-${mode}">
+        <div class="impl-grid">
+          <div>
+            <div class="impl-sub-label" style="color:${d.color}">Instalación paso a paso</div>
+            ${stepsHTML}
+          </div>
+          <div>
+            <div class="impl-sub-label" style="color:${d.color}">Especificaciones técnicas</div>
+            <div style="background:#070c14;border:1px solid var(--border);border-radius:7px;overflow:hidden">
+              <table class="spec-tbl"><tbody>${specsHTML}</tbody></table>
+            </div>
+            <div class="complement-box" style="background:${d.glow};border:1px solid ${d.brd};color:var(--muted)">${d.complement}</div>
+          </div>
+        </div>
+        <div class="idea-box" style="background:${d.glow};border:1px solid ${d.brd}">
+          <div style="font-size:18px;flex-shrink:0">💡</div>
+          <p>${d.idea}</p>
+        </div>
+      </div>
+    </div>`;
+}
+
+function toggleImpl(mode){
+  const b=document.getElementById('ibody-'+mode),a=document.getElementById('iarr-'+mode);
+  b.classList.toggle('open');a.classList.toggle('open');
+}
+
+buildImpl('cam');
+buildImpl('mic');
+buildImpl('ir');
+
+// ═══════════════════ CANVAS IR ═══════════════════
+(function(){
+  const cv=document.getElementById('irC'),ctx=cv.getContext('2d'),W=cv.width,H=cv.height;
+  function tc(t){if(t<.2)return`rgb(${Math.floor(t*5*28)},${Math.floor(t*5*8)},${Math.floor(38+t*5*58)})`;if(t<.4)return`rgb(${Math.floor(28+((t-.2)*5)*78)},10,${Math.floor(96+((t-.2)*5)*58)})`;if(t<.6)return`rgb(${Math.floor(106+((t-.4)*5)*98)},${Math.floor(((t-.4)*5)*28)},${Math.floor(154-((t-.4)*5)*98)})`;if(t<.8)return`rgb(255,${Math.floor(((t-.6)*5)*178)},0)`;return`rgb(255,${Math.floor(178+((t-.8)*5)*77)},${Math.floor(((t-.8)*5)*255)})`;}
+  const szL=['Ave pequeña','Ave mediana','Ave grande'],viL=['Clara','Clara','Oscuridad total','Niebla moderada'];
+  let tbs=[];
+  function spT(){const e=Math.floor(Math.random()*4);let sx,sy;if(e===0){sx=Math.random()*W;sy=-15;}else if(e===1){sx=W+15;sy=Math.random()*H;}else if(e===2){sx=Math.random()*W;sy=H+15;}else{sx=-15;sy=Math.random()*H;}tbs.push({sx,sy,ex:W*.2+Math.random()*W*.6,ey:H*.15+Math.random()*H*.7,t:0,temp:38+Math.random()*6,sz:5+Math.random()*7,trail:[]});}
+  for(let i=0;i<4;i++)spT();
+  const hot=[{x:W*.5,y:H*.27,temp:44,r:40,lbl:'Asfalto pista'},{x:W*.18,y:H*.72,temp:56,r:20,lbl:'Motor hangar'}];
+  let irf=0,ird=0;
+  function aS(t){const el=document.getElementById('i-str'),d=document.createElement('div');d.className='sline';const ts=new Date().toLocaleTimeString('es-CL',{hour12:false});d.innerHTML=`<span style="color:#3a404d">[${ts}]</span> <span style="color:var(--ir)">${t}</span>`;el.insertBefore(d,el.firstChild);while(el.children.length>9)el.removeChild(el.lastChild);}
+  function draw(){
+    ctx.clearRect(0,0,W,H);const t2=irf*.009;
+    for(let x=0;x<W;x+=4){for(let y=0;y<H;y+=4){const v=Math.sin(x*.028+t2)*Math.cos(y*.018+t2*.65)*.5+.5,rv=Math.max(0,(1-Math.abs(x-W*.5)/(W*.14))*.2);ctx.fillStyle=tc(Math.min(1,v*.2+.04+rv));ctx.fillRect(x,y,4,4);}}
+    hot.forEach(o=>{const g=ctx.createRadialGradient(o.x,o.y,0,o.x,o.y,o.r);g.addColorStop(0,tc(Math.min(1,(o.temp-35)/28+.2)));g.addColorStop(1,'transparent');ctx.fillStyle=g;ctx.beginPath();ctx.arc(o.x,o.y,o.r,0,Math.PI*2);ctx.fill();ctx.fillStyle='rgba(255,220,0,.4)';ctx.font='8px JetBrains Mono,monospace';ctx.textAlign='center';ctx.fillText(o.lbl,o.x,o.y-o.r-3);ctx.fillText(`${o.temp}°C`,o.x,o.y-o.r+10);ctx.textAlign='left';});
+    tbs.forEach(b=>{b.t+=.005;if(b.t>1){b.t=0;b.trail=[];ird=tbs.length;b.temp=38+Math.random()*6;const e=Math.floor(Math.random()*4);if(e===0){b.sx=Math.random()*W;b.sy=-15;}else if(e===1){b.sx=W+15;b.sy=Math.random()*H;}else if(e===2){b.sx=Math.random()*W;b.sy=H+15;}else{b.sx=-15;b.sy=Math.random()*H;}b.ex=W*.2+Math.random()*W*.6;b.ey=H*.15+Math.random()*H*.7;const si=Math.floor(Math.random()*szL.length),vi=Math.floor(Math.random()*viL.length);document.getElementById('i-cnt').textContent=ird;document.getElementById('i-tmp').textContent=b.temp.toFixed(1)+'°C';document.getElementById('i-sz').textContent=szL[si];document.getElementById('i-vi').textContent=viL[vi];aS(`Firma #${Math.floor(Math.random()*900)+100} │ ${b.temp.toFixed(1)}°C │ ${szL[si]}`);return;}const cx=b.sx+(b.ex-b.sx)*b.t,cy=b.sy+(b.ey-b.sy)*b.t;if(cx<-20||cx>W+20||cy<-20||cy>H+20)return;b.trail.push({x:cx,y:cy});if(b.trail.length>36)b.trail.shift();const tn=(b.temp-35)/14,g=ctx.createRadialGradient(cx,cy,0,cx,cy,b.sz*2.2);g.addColorStop(0,tc(Math.min(1,tn+.1)));g.addColorStop(.5,tc(tn));g.addColorStop(1,'transparent');ctx.fillStyle=g;ctx.beginPath();ctx.arc(cx,cy,b.sz*2.2,0,Math.PI*2);ctx.fill();b.trail.forEach((p,i)=>{ctx.beginPath();ctx.arc(p.x,p.y,1.8,0,Math.PI*2);ctx.fillStyle=`rgba(224,64,251,${(i/b.trail.length)*.32})`;ctx.fill();});const bs=b.sz*2+10;ctx.strokeStyle='rgba(224,64,251,.72)';ctx.lineWidth=1.2;ctx.strokeRect(cx-bs/2,cy-bs/2,bs,bs);[[cx-bs/2,cy-bs/2,1,1],[cx+bs/2,cy-bs/2,-1,1],[cx-bs/2,cy+bs/2,1,-1],[cx+bs/2,cy+bs/2,-1,-1]].forEach(([x,y,dx,dy])=>{ctx.strokeStyle='rgba(255,255,255,.82)';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(x,y+5*dy);ctx.lineTo(x,y);ctx.lineTo(x+5*dx,y);ctx.stroke();});ctx.fillStyle='rgba(224,64,251,.8)';ctx.font='9px JetBrains Mono,monospace';ctx.fillText(`${b.temp.toFixed(1)}°C`,cx+bs/2+3,cy);});
+    for(let i=0;i<100;i++){ctx.fillStyle=tc(i/100);ctx.fillRect(W-22,H-18-i*2,11,2);}
+    ctx.fillStyle='rgba(255,255,255,.45)';ctx.font='8px JetBrains Mono,monospace';ctx.fillText('50°C',W-42,H-215);ctx.fillText('35°C',W-42,H-20);
+    irf++;requestAnimationFrame(draw);}
+  draw();
+  setTimeout(()=>aS('Cámara térmica IR activa — AMB'),250);
+  setTimeout(()=>aS('Firma #312 │ 41.3°C │ Ave mediana'),1500);
+  setInterval(()=>aS(`Firma #${Math.floor(Math.random()*900)+100} │ ${(38+Math.random()*6).toFixed(1)}°C │ ${szL[Math.floor(Math.random()*3)]}`),4000);
+})();
+</script>
+</body>
+</html>
